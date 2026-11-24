@@ -7,6 +7,7 @@ exact validation errors so it can correct itself.
 """
 
 import json
+from math import isfinite
 from typing import Callable, List, Literal, Optional, Type, TypeVar
 
 from pydantic import BaseModel, Field, ValidationError
@@ -50,6 +51,19 @@ def _reject_duplicate_keys(pairs):
     return result
 
 
+def _parse_finite_float(value: str) -> float:
+    """Reject numbers that overflow the finite range of Python floats."""
+    number = float(value)
+    if not isfinite(number):
+        raise ValueError("non-finite JSON number is not allowed")
+    return number
+
+
+def _reject_non_finite_constant(value: str) -> None:
+    """Reject Python's non-standard NaN and Infinity JSON extensions."""
+    raise ValueError(f"non-finite JSON number is not allowed: {value}")
+
+
 def _matching_container_end(text: str, start: int) -> Optional[int]:
     """Return the end of a balanced object or array, ignoring quoted delimiters."""
     closing_for = {"{": "}", "[": "]"}
@@ -83,7 +97,11 @@ def _matching_container_end(text: str, start: int) -> Optional[int]:
 
 def _extract_json_object(text: str) -> dict:
     """Find the first JSON object in chatter and reject arrays as a whole."""
-    decoder = json.JSONDecoder(object_pairs_hook=_reject_duplicate_keys)
+    decoder = json.JSONDecoder(
+        object_pairs_hook=_reject_duplicate_keys,
+        parse_float=_parse_finite_float,
+        parse_constant=_reject_non_finite_constant,
+    )
     last_decode_error: json.JSONDecodeError | None = None
     start = 0
 

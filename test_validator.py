@@ -81,6 +81,24 @@ def test_no_json_raises():
     with pytest.raises(ValueError):
         extract_json("no braces here")
 
+
+@pytest.mark.parametrize("number", ["NaN", "Infinity", "-Infinity", "1e400"])
+def test_rejects_non_finite_json_numbers(number):
+    with pytest.raises(ValueError, match="non-finite JSON number"):
+        extract_json('{"value":' + number + '}')
+
+
+def test_positive_infinity_cannot_bypass_profile_validation():
+    raw = GOOD.replace('"monthly_income_needed":4500', '"monthly_income_needed":Infinity')
+
+    with pytest.raises(ValueError, match="non-finite JSON number"):
+        parse_profile(raw)
+
+
+def test_finite_exponent_remains_valid_json():
+    assert extract_json('{"value":1e300}') == {"value": 1e300}
+
+
 def test_rejects_bad_risk_value():
     bad = GOOD.replace("Moderate", "Reckless")
     with pytest.raises(Exception):
