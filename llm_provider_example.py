@@ -61,7 +61,9 @@ def call_llm(prompt: str) -> str:
             payload = json.load(response)
     except HTTPError as error:
         raise RuntimeError(f"Provider request failed with HTTP {error.code}.") from None
-    except URLError:
+    except URLError as error:
+        if isinstance(error.reason, TimeoutError):
+            raise RuntimeError("Provider request timed out.") from None
         raise RuntimeError("Could not reach the configured provider.") from None
 
     try:

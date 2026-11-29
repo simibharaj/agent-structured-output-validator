@@ -1,6 +1,6 @@
 import io
 import json
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 import pytest
 from pydantic import ValidationError
@@ -349,5 +349,17 @@ def test_provider_adapter_does_not_echo_key_on_http_error(monkeypatch):
 
     monkeypatch.setattr(llm_provider_example, "urlopen", unauthorized)
     with pytest.raises(RuntimeError, match="HTTP 401") as error:
+        llm_provider_example.call_llm("a prompt")
+    assert "test-only-not-a-secret" not in str(error.value)
+
+
+def test_provider_adapter_reports_wrapped_timeout_without_echoing_details(monkeypatch):
+    _set_provider_environment(monkeypatch)
+
+    def timed_out(request, timeout):
+        raise URLError(TimeoutError("test-only-not-a-secret"))
+
+    monkeypatch.setattr(llm_provider_example, "urlopen", timed_out)
+    with pytest.raises(RuntimeError, match="timed out") as error:
         llm_provider_example.call_llm("a prompt")
     assert "test-only-not-a-secret" not in str(error.value)
