@@ -207,7 +207,45 @@ def extract_with_retries(
     raise RuntimeError(f"failed after {max_attempts} attempts: {last_error}")
 
 
+SCHEMAS = {"profile": DiscoveryProfile, "meeting": MeetingNotes}
+
+
+def main(argv=None, stdin=None) -> int:
+    """Validate saved model output from a file or stdin; with no input, print the demo."""
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(
+        description="Extract and validate a JSON object from saved LLM output."
+    )
+    parser.add_argument("input", nargs="?", help="text file with model output, or - for stdin")
+    parser.add_argument("--schema", choices=sorted(SCHEMAS), default="profile")
+    args = parser.parse_args(argv)
+
+    if args.input is None:
+        good = '```json\n{"client_id":"usr_demo","target_retirement_age":62,"monthly_income_needed":4500,' \
+               '"existing_accounts":["Traditional IRA"],"risk_assessment":"Moderate"}\n```'
+        print(parse_profile(good).model_dump_json(indent=2))
+        return 0
+
+    try:
+        if args.input == "-":
+            raw = (stdin or sys.stdin).read()
+        else:
+            with open(args.input, encoding="utf-8") as source:
+                raw = source.read()
+    except OSError as error:
+        print(f"error: could not read input ({type(error).__name__})", file=sys.stderr)
+        return 2
+
+    try:
+        result = parse_output(raw, SCHEMAS[args.schema])
+    except (ValueError, ValidationError) as error:
+        print(f"invalid: {error}", file=sys.stderr)
+        return 1
+    print(result.model_dump_json(indent=2))
+    return 0
+
+
 if __name__ == "__main__":
-    good = '```json\n{"client_id":"usr_demo","target_retirement_age":62,"monthly_income_needed":4500,' \
-           '"existing_accounts":["Traditional IRA"],"risk_assessment":"Moderate"}\n```'
-    print(parse_profile(good).model_dump_json(indent=2))
+    raise SystemExit(main())

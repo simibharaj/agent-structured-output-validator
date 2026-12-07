@@ -19,6 +19,15 @@ python validator.py
 pytest
 ```
 
+## Check saved model output from the command line
+
+```
+python validator.py saved_reply.txt --schema meeting
+cat saved_reply.txt | python validator.py - --schema profile
+```
+
+Prints the validated JSON and exits 0; prints `invalid: ...` to stderr and exits 1 when the output fails extraction or validation; exits 2 if the file can't be read. Handy for spot-checking prompts or wiring into a CI step.
+
 ## Reuse with another schema
 
 The retry loop can validate a different Pydantic model without changing the parser:

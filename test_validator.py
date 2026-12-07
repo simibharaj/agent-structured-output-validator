@@ -397,3 +397,32 @@ def test_retry_prompt_can_omit_schema():
     extract_with_retries(call, "summarize", model=MeetingNotes, include_schema=False)
     assert "Target JSON Schema:" not in prompts[1]
     assert "previous answer was invalid" in prompts[1]
+
+
+def test_cli_validates_file_against_chosen_schema(tmp_path, capsys):
+    from validator import main
+    path = tmp_path / "out.txt"
+    path.write_text('Sure!\n```json\n{"title":"Kickoff","attendees":["Jane Doe"]}\n```', encoding="utf-8")
+    assert main([str(path), "--schema", "meeting"]) == 0
+    assert json.loads(capsys.readouterr().out)["title"] == "Kickoff"
+
+
+def test_cli_reads_stdin_and_reports_invalid_output(capsys):
+    import io
+    from validator import main
+    assert main(["-"], stdin=io.StringIO('{"client_id":"x"}')) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("invalid:")
+
+
+def test_cli_missing_file_is_a_clean_error(tmp_path, capsys):
+    from validator import main
+    assert main([str(tmp_path / "nope.txt")]) == 2
+    assert "could not read input" in capsys.readouterr().err
+
+
+def test_cli_without_input_prints_demo(capsys):
+    from validator import main
+    assert main([]) == 0
+    assert json.loads(capsys.readouterr().out)["client_id"] == "usr_demo"
