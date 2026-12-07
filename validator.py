@@ -181,6 +181,8 @@ def extract_with_retries(
     model: Pydantic model to validate; defaults to DiscoveryProfile for compatibility.
     On failure, re-prompts with the specific errors. Raises after max_attempts.
     """
+    if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
+        raise ValueError("max_attempts must be a positive integer")
     current = prompt
     last_error = ""
     for _ in range(max_attempts):

@@ -363,3 +363,11 @@ def test_provider_adapter_reports_wrapped_timeout_without_echoing_details(monkey
     with pytest.raises(RuntimeError, match="timed out") as error:
         llm_provider_example.call_llm("a prompt")
     assert "test-only-not-a-secret" not in str(error.value)
+
+
+@pytest.mark.parametrize("bad", [0, -1, 1.5, True, "3"])
+def test_rejects_invalid_max_attempts_without_calling_model(bad):
+    calls = []
+    with pytest.raises(ValueError, match="max_attempts must be a positive integer"):
+        extract_with_retries(lambda p: calls.append(p) or "", "x", max_attempts=bad)
+    assert calls == []
