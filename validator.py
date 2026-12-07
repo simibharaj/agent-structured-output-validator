@@ -175,14 +175,22 @@ def extract_with_retries(
     prompt: str,
     max_attempts: int = 3,
     model: Type[ModelT] = DiscoveryProfile,
+    include_schema: bool = True,
 ) -> ModelT:
     """
     call_llm: function taking a prompt string and returning the model's text.
     model: Pydantic model to validate; defaults to DiscoveryProfile for compatibility.
     On failure, re-prompts with the specific errors. Raises after max_attempts.
+    include_schema: when True, the retry prompt also carries the model's JSON Schema,
+    so the model sees field names, types and allowed values, not only the errors.
     """
     if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
         raise ValueError("max_attempts must be a positive integer")
+    schema_hint = ""
+    if include_schema:
+        schema_hint = "\nTarget JSON Schema:\n" + json.dumps(
+            model.model_json_schema(), separators=(",", ":"), sort_keys=True
+        ) + "\n"
     current = prompt
     last_error = ""
     for _ in range(max_attempts):
@@ -193,6 +201,7 @@ def extract_with_retries(
             last_error = str(err)
             current = (
                 f"{prompt}\n\nYour previous answer was invalid:\n{last_error}\n"
+                f"{schema_hint}"
                 "Return ONLY a corrected JSON object matching the schema."
             )
     raise RuntimeError(f"failed after {max_attempts} attempts: {last_error}")

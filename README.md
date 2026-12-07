@@ -8,7 +8,7 @@ Middleware pattern for putting an LLM in front of a business system safely: neve
 - Rejects top-level JSON arrays, including fenced arrays, instead of silently accepting only their first object
 - Rejects malformed JSON wrappers instead of mistaking a nested object for the full answer
 - Validates with Pydantic v2 (typed fields, ranges, allowed values)
-- `extract_with_retries()` feeds validation errors back to the model and tries again, then fails loudly after N attempts
+- `extract_with_retries()` feeds validation errors back to the model and tries again, then fails loudly after N attempts. Each retry prompt also carries the target JSON Schema (field names, types, allowed values); pass `include_schema=False` to send errors only
 - The model call is a plain function you pass in, so it works with any provider and is easy to test with a fake
 - `parse_output()` and `extract_with_retries()` accept any Pydantic v2 model; the included meeting-notes schema shows reuse beyond the original discovery-profile example
 

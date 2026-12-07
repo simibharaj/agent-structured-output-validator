@@ -371,3 +371,29 @@ def test_rejects_invalid_max_attempts_without_calling_model(bad):
     with pytest.raises(ValueError, match="max_attempts must be a positive integer"):
         extract_with_retries(lambda p: calls.append(p) or "", "x", max_attempts=bad)
     assert calls == []
+
+
+def _record_then_answer(answers):
+    prompts = []
+    def call(p):
+        prompts.append(p)
+        return answers[len(prompts) - 1]
+    return call, prompts
+
+
+def test_retry_prompt_includes_target_schema():
+    good = '{"title":"Sync","attendees":["Jane Doe"],"decisions":[],"action_items":[]}'
+    call, prompts = _record_then_answer(["not json", good])
+    notes = extract_with_retries(call, "summarize", model=MeetingNotes)
+    assert notes.title == "Sync"
+    assert "Target JSON Schema:" not in prompts[0]
+    schema_line = prompts[1].split("Target JSON Schema:\n", 1)[1].splitlines()[0]
+    assert json.loads(schema_line) == MeetingNotes.model_json_schema()
+
+
+def test_retry_prompt_can_omit_schema():
+    good = '{"title":"Sync"}'
+    call, prompts = _record_then_answer(["nope", good])
+    extract_with_retries(call, "summarize", model=MeetingNotes, include_schema=False)
+    assert "Target JSON Schema:" not in prompts[1]
+    assert "previous answer was invalid" in prompts[1]
