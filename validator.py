@@ -170,6 +170,15 @@ def parse_profile(raw: str) -> DiscoveryProfile:
     return parse_output(raw, DiscoveryProfile)
 
 
+def _format_validation_errors(error: ValidationError) -> str:
+    """Describe invalid fields without copying their supplied values into logs or prompts."""
+    details = []
+    for item in error.errors(include_input=False, include_context=False, include_url=False):
+        location = ".".join(str(part) for part in item.get("loc", ())) or "input"
+        details.append(f"{location}: {item['msg']}")
+    return "; ".join(details) or "validation failed"
+
+
 def extract_with_retries(
     call_llm: Callable[[str], str],
     prompt: str,
@@ -198,7 +207,7 @@ def extract_with_retries(
         try:
             return parse_output(raw, model)
         except (ValueError, ValidationError) as err:  # JSONDecodeError is a ValueError
-            last_error = str(err)
+            last_error = _format_validation_errors(err) if isinstance(err, ValidationError) else str(err)
             current = (
                 f"{prompt}\n\nYour previous answer was invalid:\n{last_error}\n"
                 f"{schema_hint}"

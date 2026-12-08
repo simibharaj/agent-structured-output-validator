@@ -216,6 +216,15 @@ def test_retry_uses_requested_schema_and_returns_typed_result():
     assert "task" in prompts[1]
 
 
+def test_retry_prompt_omits_invalid_field_values():
+    invalid = GOOD.replace('"target_retirement_age":62', '"target_retirement_age":"DO_NOT_ECHO_SECRET"')
+    call, prompts = _record_then_answer([invalid, GOOD])
+    profile = extract_with_retries(call, "extract profile")
+    assert profile.target_retirement_age == 62
+    assert "target_retirement_age" in prompts[1]
+    assert "DO_NOT_ECHO_SECRET" not in prompts[1]
+
+
 def test_retry_recovers_after_duplicate_json_key():
     answers = iter(['{"title":"first","title":"ambiguous"}', MEETING_NOTES])
     prompts = []
