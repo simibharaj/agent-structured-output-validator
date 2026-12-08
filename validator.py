@@ -249,7 +249,10 @@ def main(argv=None, stdin=None) -> int:
 
     try:
         result = parse_output(raw, SCHEMAS[args.schema])
-    except (ValueError, ValidationError) as error:
+    except ValidationError as error:
+        print(f"invalid: {_format_validation_errors(error)}", file=sys.stderr)
+        return 1
+    except ValueError as error:
         print(f"invalid: {error}", file=sys.stderr)
         return 1
     print(result.model_dump_json(indent=2))

@@ -425,6 +425,19 @@ def test_cli_reads_stdin_and_reports_invalid_output(capsys):
     assert captured.err.startswith("invalid:")
 
 
+def test_cli_validation_error_does_not_echo_rejected_values(tmp_path, capsys):
+    from validator import main
+    path = tmp_path / "invalid.txt"
+    path.write_text(
+        GOOD.replace('"target_retirement_age":62', '"target_retirement_age":"DO_NOT_ECHO_SECRET"'),
+        encoding="utf-8",
+    )
+    assert main([str(path)]) == 1
+    error = capsys.readouterr().err
+    assert "target_retirement_age" in error
+    assert "DO_NOT_ECHO_SECRET" not in error
+
+
 def test_cli_missing_file_is_a_clean_error(tmp_path, capsys):
     from validator import main
     assert main([str(tmp_path / "nope.txt")]) == 2
