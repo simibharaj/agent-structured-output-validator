@@ -201,6 +201,17 @@ def test_parse_output_rejects_invalid_requested_schema():
         parse_output('{"title":"","action_items":[{"task":""}]}', MeetingNotes)
 
 
+def test_profile_rejects_unrecognized_fields_instead_of_silently_dropping_them():
+    with pytest.raises(ValidationError):
+        parse_profile(GOOD[:-1] + ',"risk_assesment":"Moderate"}')
+
+
+def test_nested_action_item_rejects_unrecognized_fields():
+    raw = '{"title":"Standup","action_items":[{"task":"Follow up","due":"tomorrow"}]}'
+    with pytest.raises(ValidationError):
+        parse_output(raw, MeetingNotes)
+
+
 def test_retry_uses_requested_schema_and_returns_typed_result():
     answers = iter(['{"title":"Planning session","action_items":[{"task":""}]}', MEETING_NOTES])
     prompts = []

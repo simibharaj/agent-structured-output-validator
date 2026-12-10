@@ -10,13 +10,15 @@ import json
 from math import isfinite
 from typing import Callable, List, Literal, Optional, Type, TypeVar
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
 
 class DiscoveryProfile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     client_id: str = Field(..., min_length=1, description="Anonymized internal id")
     target_retirement_age: int = Field(..., ge=45, le=85)
     monthly_income_needed: float = Field(..., gt=0)
@@ -26,11 +28,15 @@ class DiscoveryProfile(BaseModel):
 
 
 class MeetingActionItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     task: str = Field(..., min_length=1)
     owner: Optional[str] = None
 
 
 class MeetingNotes(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     title: str = Field(..., min_length=1)
     attendees: List[str] = Field(default_factory=list)
     decisions: List[str] = Field(default_factory=list)
