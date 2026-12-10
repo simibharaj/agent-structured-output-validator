@@ -166,14 +166,14 @@ def extract_json(raw: str) -> dict:
     return _extract_json_object(raw.strip())
 
 
-def parse_output(raw: str, model: Type[ModelT]) -> ModelT:
-    """Extract JSON from model output and validate it against the requested Pydantic model."""
-    return model(**extract_json(raw))
+def parse_output(raw: str, model: Type[ModelT], strict: bool = False) -> ModelT:
+    """Extract JSON and validate it; strict mode rejects Pydantic type coercion."""
+    return model.model_validate(extract_json(raw), strict=strict)
 
 
-def parse_profile(raw: str) -> DiscoveryProfile:
+def parse_profile(raw: str, strict: bool = False) -> DiscoveryProfile:
     """Backward-compatible parser for the original discovery-profile example."""
-    return parse_output(raw, DiscoveryProfile)
+    return parse_output(raw, DiscoveryProfile, strict=strict)
 
 
 def _format_validation_errors(error: ValidationError) -> str:
@@ -191,6 +191,7 @@ def extract_with_retries(
     max_attempts: int = 3,
     model: Type[ModelT] = DiscoveryProfile,
     include_schema: bool = True,
+    strict: bool = False,
 ) -> ModelT:
     """
     call_llm: function taking a prompt string and returning the model's text.
@@ -198,6 +199,7 @@ def extract_with_retries(
     On failure, re-prompts with the specific errors. Raises after max_attempts.
     include_schema: when True, the retry prompt also carries the model's JSON Schema,
     so the model sees field names, types and allowed values, not only the errors.
+    strict: when True, reject values that Pydantic would otherwise coerce to the target type.
     """
     if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
         raise ValueError("max_attempts must be a positive integer")
@@ -211,7 +213,7 @@ def extract_with_retries(
     for _ in range(max_attempts):
         raw = call_llm(current)
         try:
-            return parse_output(raw, model)
+            return parse_output(raw, model, strict=strict)
         except (ValueError, ValidationError) as err:  # JSONDecodeError is a ValueError
             last_error = _format_validation_errors(err) if isinstance(err, ValidationError) else str(err)
             current = (
@@ -235,12 +237,15 @@ def main(argv=None, stdin=None) -> int:
     )
     parser.add_argument("input", nargs="?", help="text file with model output, or - for stdin")
     parser.add_argument("--schema", choices=sorted(SCHEMAS), default="profile")
+    parser.add_argument(
+        "--strict", action="store_true", help="reject values that require type coercion"
+    )
     args = parser.parse_args(argv)
 
     if args.input is None:
         good = '```json\n{"client_id":"usr_demo","target_retirement_age":62,"monthly_income_needed":4500,' \
                '"existing_accounts":["Traditional IRA"],"risk_assessment":"Moderate"}\n```'
-        print(parse_profile(good).model_dump_json(indent=2))
+        print(parse_profile(good, strict=args.strict).model_dump_json(indent=2))
         return 0
 
     try:
@@ -254,7 +259,7 @@ def main(argv=None, stdin=None) -> int:
         return 2
 
     try:
-        result = parse_output(raw, SCHEMAS[args.schema])
+        result = parse_output(raw, SCHEMAS[args.schema], strict=args.strict)
     except ValidationError as error:
         print(f"invalid: {_format_validation_errors(error)}", file=sys.stderr)
         return 1

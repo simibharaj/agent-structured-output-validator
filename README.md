@@ -24,9 +24,10 @@ pytest
 ```
 python validator.py saved_reply.txt --schema meeting
 cat saved_reply.txt | python validator.py - --schema profile
+python validator.py saved_reply.txt --strict
 ```
 
-Prints the validated JSON and exits 0; prints `invalid: ...` to stderr and exits 1 when the output fails extraction or validation; validation errors identify fields without echoing rejected values. Exits 2 if the file can't be read. Handy for spot-checking prompts or wiring into a CI step.
+Prints the validated JSON and exits 0; prints `invalid: ...` to stderr and exits 1 when the output fails extraction or validation; validation errors identify fields without echoing rejected values. Exits 2 if the file can't be read. `--strict` rejects values that Pydantic would otherwise coerce (for example, a quoted string for an integer field); the default remains coercive for compatibility. The Python helpers accept the same option with `parse_output(..., strict=True)` or `extract_with_retries(..., strict=True)`. Handy for spot-checking prompts or wiring into a CI step.
 
 ## Reuse with another schema
 

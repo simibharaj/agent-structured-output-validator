@@ -201,6 +201,21 @@ def test_parse_output_rejects_invalid_requested_schema():
         parse_output('{"title":"","action_items":[{"task":""}]}', MeetingNotes)
 
 
+def test_strict_mode_rejects_string_for_integer_field_without_changing_default():
+    raw = GOOD.replace('"target_retirement_age":62', '"target_retirement_age":"62"')
+    assert parse_profile(raw).target_retirement_age == 62
+    with pytest.raises(ValidationError):
+        parse_profile(raw, strict=True)
+
+
+def test_strict_retry_recovers_from_coerced_field_type():
+    coerced = GOOD.replace('"target_retirement_age":62', '"target_retirement_age":"62"')
+    call, prompts = _record_then_answer([coerced, GOOD])
+    profile = extract_with_retries(call, "extract profile", strict=True)
+    assert profile.target_retirement_age == 62
+    assert len(prompts) == 2
+
+
 def test_profile_rejects_unrecognized_fields_instead_of_silently_dropping_them():
     with pytest.raises(ValidationError):
         parse_profile(GOOD[:-1] + ',"risk_assesment":"Moderate"}')
@@ -425,6 +440,17 @@ def test_cli_validates_file_against_chosen_schema(tmp_path, capsys):
     path.write_text('Sure!\n```json\n{"title":"Kickoff","attendees":["Jane Doe"]}\n```', encoding="utf-8")
     assert main([str(path), "--schema", "meeting"]) == 0
     assert json.loads(capsys.readouterr().out)["title"] == "Kickoff"
+
+
+def test_cli_strict_mode_rejects_coercible_field(tmp_path, capsys):
+    from validator import main
+    path = tmp_path / "coerced.txt"
+    path.write_text(
+        GOOD.replace('"target_retirement_age":62', '"target_retirement_age":"62"'),
+        encoding="utf-8",
+    )
+    assert main([str(path), "--strict"]) == 1
+    assert "target_retirement_age" in capsys.readouterr().err
 
 
 def test_cli_reads_stdin_and_reports_invalid_output(capsys):
