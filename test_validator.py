@@ -227,6 +227,23 @@ def test_nested_action_item_rejects_unrecognized_fields():
         parse_output(raw, MeetingNotes)
 
 
+def test_required_strings_and_list_entries_reject_whitespace_only_values():
+    blank_profile = GOOD.replace('"client_id":"u1"', '"client_id":"   "')
+    with pytest.raises(ValidationError):
+        parse_profile(blank_profile)
+    with pytest.raises(ValidationError):
+        parse_output('{"title":"   "}', MeetingNotes)
+    with pytest.raises(ValidationError):
+        parse_output('{"title":"Sync","attendees":["   "]}', MeetingNotes)
+    with pytest.raises(ValidationError):
+        parse_output('{"title":"Sync","action_items":[{"task":"   "}]}', MeetingNotes)
+
+
+def test_required_strings_are_trimmed_before_validation():
+    profile = parse_profile(GOOD.replace('"client_id":"u1"', '"client_id":" u1 "'))
+    assert profile.client_id == "u1"
+
+
 def test_retry_uses_requested_schema_and_returns_typed_result():
     answers = iter(['{"title":"Planning session","action_items":[{"task":""}]}', MEETING_NOTES])
     prompts = []
