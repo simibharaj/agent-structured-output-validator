@@ -182,7 +182,13 @@ def _format_validation_errors(error: ValidationError) -> str:
     """Describe invalid fields without copying their supplied values into logs or prompts."""
     details = []
     for item in error.errors(include_input=False, include_context=False, include_url=False):
-        location = ".".join(str(part) for part in item.get("loc", ())) or "input"
+        parts = item.get("loc", ())
+        if item.get("type") == "extra_forbidden":
+            # The final location is an untrusted property name from model output.
+            location = ".".join(str(part) for part in parts[:-1]) or "input"
+            details.append(f"{location}: unexpected extra field")
+            continue
+        location = ".".join(str(part) for part in parts) or "input"
         details.append(f"{location}: {item['msg']}")
     return "; ".join(details) or "validation failed"
 
