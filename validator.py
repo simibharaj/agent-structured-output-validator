@@ -53,7 +53,8 @@ def _reject_duplicate_keys(pairs):
     result = {}
     for key, value in pairs:
         if key in result:
-            raise DuplicateJSONKeyError(f"duplicate JSON object key: {key!r}")
+            # The key is untrusted model output; never copy it into retry prompts.
+            raise DuplicateJSONKeyError("duplicate JSON object key")
         result[key] = value
     return result
 
